@@ -1,3 +1,4 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 import {
   ErrorCode,
@@ -79,6 +80,8 @@ function isPurchase(p: unknown): p is Purchase {
 
 export function createExpoIapAdapter(): StoreAdapter | null {
   if (Platform.OS !== 'ios' && Platform.OS !== 'android') return null;
+  // Expo Go has no store billing module; purchases need a development or store build.
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return null;
   const platform = Platform.OS;
 
   const wrap = async <T>(fn: () => Promise<T>): Promise<T> => {
