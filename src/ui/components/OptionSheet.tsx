@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppTheme } from '../../state/AppContext';
+import { useAppTheme, useT } from '../../state/AppContext';
 import { radius, spacing } from '../theme';
 import { AppText } from './AppText';
 
@@ -27,10 +27,11 @@ export function OptionSheet<T extends string>({
   onClose: () => void;
 }) {
   const { colors } = useAppTheme();
+  const t = useT();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable style={[styles.backdrop, { backgroundColor: colors.overlay }]} onPress={onClose} accessibilityLabel={t.common.close} />
       <View
         style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + spacing.md }]}
         accessibilityViewIsModal
@@ -39,7 +40,7 @@ export function OptionSheet<T extends string>({
           <AppText variant="heading" accessibilityRole="header">
             {title}
           </AppText>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t.common.close} hitSlop={12}>
             <Ionicons name="close" size={24} color={colors.textMuted} />
           </Pressable>
         </View>

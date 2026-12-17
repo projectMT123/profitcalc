@@ -77,11 +77,11 @@ export async function deleteProduct(db: Db, id: string): Promise<void> {
   await db.runAsync('DELETE FROM products WHERE id = ?', [id]);
 }
 
-export async function duplicateProduct(db: Db, id: string, now = Date.now()): Promise<Product> {
+export async function duplicateProduct(db: Db, id: string, now = Date.now(), copySuffix = '(copy)'): Promise<Product> {
   const existing = await getProduct(db, id);
   if (!existing) throw new DataError('Product not found');
   const { id: _id, createdAt: _c, updatedAt: _u, ...fields } = existing;
-  return createProduct(db, { ...fields, name: `${fields.name} (copy)`.slice(0, 120) }, now);
+  return createProduct(db, { ...fields, name: `${fields.name} ${copySuffix}`.slice(0, 120) }, now);
 }
 
 function likePattern(q: string): string {

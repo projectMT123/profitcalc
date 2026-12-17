@@ -5,18 +5,23 @@ import { CURRENCIES, DEFAULT_CURRENCY, type CurrencyCode } from './currency';
 
 const codes = CURRENCIES.map((c) => c.code) as [CurrencyCode, ...CurrencyCode[]];
 
+/**
+ * Validation messages are codes, translated by the UI (see i18n `errors`).
+ */
+export type FieldErrorCode = 'invalidNumber' | 'negative' | 'percentRange' | 'tooLong' | 'invalid';
+
 /** A decimal kept as its exact string form. Empty means zero. */
 export const decimalString = z
   .string()
-  .max(32)
-  .refine((v) => v.trim() === '' || tryDecimal(v) !== null, { message: 'Not a valid number' });
+  .max(32, { message: 'tooLong' })
+  .refine((v) => v.trim() === '' || tryDecimal(v) !== null, { message: 'invalidNumber' });
 
 export const nonNegativeDecimalString = decimalString.refine(
   (v) => {
     const d = tryDecimal(v);
     return d === null || !d.isNegative() || d.isZero();
   },
-  { message: 'Must be zero or more' },
+  { message: 'negative' },
 );
 
 export const percentString = nonNegativeDecimalString.refine(
@@ -24,13 +29,13 @@ export const percentString = nonNegativeDecimalString.refine(
     const d = tryDecimal(v);
     return d === null || d.lte(100);
   },
-  { message: 'Must be between 0 and 100' },
+  { message: 'percentRange' },
 );
 
 export const productFieldsSchema = z.object({
-  name: z.string().trim().max(120),
-  sku: z.string().trim().max(64),
-  notes: z.string().max(1000),
+  name: z.string().trim().max(120, { message: 'tooLong' }),
+  sku: z.string().trim().max(64, { message: 'tooLong' }),
+  notes: z.string().max(1000, { message: 'tooLong' }),
   currency: z.enum(codes),
   sellingPrice: nonNegativeDecimalString,
   priceIncludesVat: z.boolean(),
@@ -119,7 +124,7 @@ export function toCalcInput(p: ProductFields): CalcInput {
   };
 }
 
-export type FieldErrors = Partial<Record<keyof ProductFields, string>>;
+export type FieldErrors = Partial<Record<keyof ProductFields, FieldErrorCode>>;
 
 export function validateFields(p: ProductFields): FieldErrors {
   const parsed = productFieldsSchema.safeParse(p);
@@ -128,10 +133,16 @@ export function validateFields(p: ProductFields): FieldErrors {
   for (const issue of parsed.error.issues) {
     const key = issue.path[0];
     if (typeof key === 'string' && !(key in errors)) {
-      errors[key as keyof ProductFields] = issue.message;
+      errors[key as keyof ProductFields] = toCode(issue.message);
     }
   }
   return errors;
+}
+
+const CODES: readonly FieldErrorCode[] = ['invalidNumber', 'negative', 'percentRange', 'tooLong', 'invalid'];
+
+function toCode(message: string): FieldErrorCode {
+  return (CODES as readonly string[]).includes(message) ? (message as FieldErrorCode) : 'invalid';
 }
 
 /** Random, collision-resistant id that does not need a native crypto module. */

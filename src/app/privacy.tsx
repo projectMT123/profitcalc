@@ -1,13 +1,15 @@
-import { PRIVACY_EFFECTIVE_DATE, PRIVACY_SECTIONS } from '../content/privacy';
+import { PRIVACY_EFFECTIVE_DATE } from '../content/privacy';
+import { useT } from '../state/AppContext';
 import { AppText, Card, Screen } from '../ui/components';
 
 export default function PrivacyScreen() {
+  const t = useT();
   return (
     <Screen>
       <AppText variant="caption" tone="muted">
-        Effective {PRIVACY_EFFECTIVE_DATE}
+        {t.privacy.effective(PRIVACY_EFFECTIVE_DATE)}
       </AppText>
-      {PRIVACY_SECTIONS.map((s) => (
+      {t.privacy.sections.map((s) => (
         <Card key={s.title} title={s.title}>
           <AppText>{s.body}</AppText>
         </Card>

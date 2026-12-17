@@ -13,6 +13,7 @@ iOS and Android, built with Expo SDK 58, React Native and strict TypeScript. Ful
 * Discount on the selling price, break-even price
 * Up to 5 saved products, last 20 calculations in history
 * 20 currencies (MKD, EUR, USD, GBP, CHF, RSD, BGN, …), `1.234,56` or `1,234.56` number format
+* English and Macedonian (follows the phone language, switchable in Settings)
 * Light, dark or system theme
 * JSON backup and restore
 
@@ -63,3 +64,9 @@ There is no backend, by design (no accounts, no paid APIs). Purchases are handle
 
 Server-side receipt validation would be stronger against tampered/rooted devices; it can be added later
 behind `StoreAdapter.isVerified` without touching the UI.
+
+## Translations
+
+Strings live in `src/i18n`: `en.ts` defines the shape and `mk.ts` must match it exactly (a missing
+key is a type error, and a test checks nothing was left untranslated). Screens read them with `useT()`.
+Validation and backup errors travel as codes and are translated in the UI.

@@ -16,7 +16,8 @@ export function computeCalculation(fields: ProductFields, roasBasis: RoasRevenue
   try {
     return { result: calculate(toCalcInput(fields), { roasRevenueBasis: roasBasis }), errors, hasErrors };
   } catch (e) {
-    return { result: null, errors: { sellingPrice: e instanceof Error ? e.message : 'Invalid input' }, hasErrors: true };
+    void e;
+    return { result: null, errors: { sellingPrice: 'invalid' }, hasErrors: true };
   }
 }
 

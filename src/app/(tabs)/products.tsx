@@ -7,12 +7,15 @@ import { formatMoney, formatPercent } from '../../domain/currency';
 import { toCalcInput, type Product } from '../../domain/product';
 import { shareCsv, sharePdf } from '../../features/export/share';
 import { FREE_LIMITS } from '../../features/premium/config';
-import { useAppTheme, useDb, useDraft, usePremium, useSettings } from '../../state/AppContext';
+import { useAppTheme, useDb, useDraft, usePremium, useSettings, useT } from '../../state/AppContext';
+import type { Strings } from '../../i18n';
 import { AppText, Button, Card, EmptyState, openPaywall } from '../../ui/components';
 import { radius, spacing } from '../../ui/theme';
 
 export default function ProductsScreen() {
   const db = useDb();
+  const t = useT();
+  const P = t.products;
   const { colors } = useAppTheme();
   const { settings } = useSettings();
   const { isPremium } = usePremium();
@@ -25,11 +28,11 @@ export default function ProductsScreen() {
     try {
       setProducts(await listProducts(db, query));
     } catch (e) {
-      Alert.alert('Could not load products', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(P.loadFailed, e instanceof Error ? e.message : t.common.unknownError);
     } finally {
       setLoading(false);
     }
-  }, [db, query]);
+  }, [db, query, P, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -40,33 +43,33 @@ export default function ProductsScreen() {
   function openActions(p: Product) {
     Alert.alert(p.name, undefined, [
       {
-        text: 'Open in calculator',
+        text: P.openInCalculator,
         onPress: () => {
           const { id, createdAt: _c, updatedAt: _u, ...fields } = p;
           loadDraft(fields, id);
           router.navigate('/');
         },
       },
-      { text: 'Edit', onPress: () => router.push({ pathname: '/product/[id]', params: { id: p.id } }) },
+      { text: P.edit, onPress: () => router.push({ pathname: '/product/[id]', params: { id: p.id } }) },
       {
-        text: 'Duplicate',
+        text: P.duplicate,
         onPress: async () => {
           if (!isPremium && products.length >= FREE_LIMITS.savedProducts) {
             openPaywall('unlimitedProducts');
             return;
           }
-          await duplicateProduct(db, p.id);
+          await duplicateProduct(db, p.id, Date.now(), P.copySuffix);
           await reload();
         },
       },
       {
-        text: 'Delete',
+        text: t.common.delete,
         style: 'destructive',
         onPress: () =>
-          Alert.alert(`Delete “${p.name}”?`, 'This cannot be undone.', [
-            { text: 'Cancel', style: 'cancel' },
+          Alert.alert(P.deleteTitle(p.name), P.cannotUndo, [
+            { text: t.common.cancel, style: 'cancel' },
             {
-              text: 'Delete',
+              text: t.common.delete,
               style: 'destructive',
               onPress: async () => {
                 await deleteProduct(db, p.id);
@@ -75,7 +78,7 @@ export default function ProductsScreen() {
             },
           ]),
       },
-      { text: 'Cancel', style: 'cancel' },
+      { text: t.common.cancel, style: 'cancel' },
     ]);
   }
 
@@ -86,10 +89,10 @@ export default function ProductsScreen() {
     }
     try {
       const items = products.map((p) => ({ fields: p }));
-      if (kind === 'csv') await shareCsv(items, settings.numberStyle, 'profitcalc-products');
-      else await sharePdf(items, settings.numberStyle, 'ProfitCalc products');
+      if (kind === 'csv') await shareCsv(items, settings.numberStyle, 'profitcalc-products', false, t);
+      else await sharePdf(items, settings.numberStyle, P.pdfTitle, t);
     } catch (e) {
-      Alert.alert('Export failed', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(P.exportFailed, e instanceof Error ? e.message : t.common.unknownError);
     }
   }
 
@@ -98,25 +101,25 @@ export default function ProductsScreen() {
       <TextInput
         value={query}
         onChangeText={setQuery}
-        placeholder="Search by name or SKU"
+        placeholder={P.search}
         placeholderTextColor={colors.textMuted}
-        accessibilityLabel="Search products"
+        accessibilityLabel={P.searchLabel}
         style={[styles.search, { backgroundColor: colors.surface, color: colors.text, borderColor: colors.border }]}
         clearButtonMode="while-editing"
         autoCorrect={false}
       />
       {!isPremium ? (
         <AppText variant="caption" tone="muted">
-          {products.length} of {FREE_LIMITS.savedProducts} free saved products used
+          {P.freeUsed(products.length, FREE_LIMITS.savedProducts)}
         </AppText>
       ) : null}
       {products.length > 0 ? (
         <View style={styles.row}>
           <View style={styles.flex}>
-            <Button label="Export CSV" variant="secondary" icon="document-text-outline" compact onPress={() => exportAll('csv')} />
+            <Button label={P.exportCsv} variant="secondary" icon="document-text-outline" compact onPress={() => exportAll('csv')} />
           </View>
           <View style={styles.flex}>
-            <Button label="Export PDF" variant="secondary" icon="document-outline" compact onPress={() => exportAll('pdf')} />
+            <Button label={P.exportPdf} variant="secondary" icon="document-outline" compact onPress={() => exportAll('pdf')} />
           </View>
         </View>
       ) : null}
@@ -134,18 +137,28 @@ export default function ProductsScreen() {
         loading ? undefined : (
           <EmptyState
             icon="cube-outline"
-            title={query ? 'No matches' : 'No saved products yet'}
-            body={query ? 'Try another name or SKU.' : 'Fill in the calculator and tap “Save product” to keep it here.'}
-            action={query ? undefined : <Button label="Open calculator" onPress={() => router.navigate('/')} />}
+            title={query ? P.noMatches : P.empty}
+            body={query ? P.noMatchesBody : P.emptyBody}
+            action={query ? undefined : <Button label={P.openCalculator} onPress={() => router.navigate('/')} />}
           />
         )
       }
-      renderItem={({ item }) => <ProductCard product={item} onPress={() => openActions(item)} style={settings.numberStyle} />}
+      renderItem={({ item }) => <ProductCard product={item} onPress={() => openActions(item)} style={settings.numberStyle} t={t} />}
     />
   );
 }
 
-function ProductCard({ product, onPress, style }: { product: Product; onPress: () => void; style: 'dot' | 'comma' }) {
+function ProductCard({
+  product,
+  onPress,
+  style,
+  t,
+}: {
+  product: Product;
+  onPress: () => void;
+  style: 'dot' | 'comma';
+  t: Strings;
+}) {
   let profit = '—';
   let margin = '—';
   let negative = false;
@@ -161,8 +174,8 @@ function ProductCard({ product, onPress, style }: { product: Product; onPress: (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${product.name}, profit ${profit}, margin ${margin}`}
-      accessibilityHint="Shows actions for this product"
+      accessibilityLabel={t.products.cardLabel(product.name, profit, margin)}
+      accessibilityHint={t.products.cardHint}
       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
     >
     <Card style={styles.card}>
@@ -172,7 +185,7 @@ function ProductCard({ product, onPress, style }: { product: Product; onPress: (
             {product.name}
           </AppText>
           <AppText variant="caption" tone="muted" numberOfLines={1}>
-            {[product.sku, product.currency, new Date(product.updatedAt).toLocaleDateString()].filter(Boolean).join(' · ')}
+            {[product.sku, product.currency, new Date(product.updatedAt).toLocaleDateString(t.locale)].filter(Boolean).join(' · ')}
           </AppText>
         </View>
         <View style={styles.right}>
@@ -180,7 +193,7 @@ function ProductCard({ product, onPress, style }: { product: Product; onPress: (
             {profit}
           </AppText>
           <AppText variant="caption" tone="muted">
-            {margin} margin
+            {margin} {t.products.marginSuffix}
           </AppText>
         </View>
       </View>

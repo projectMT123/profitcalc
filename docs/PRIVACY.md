@@ -1,6 +1,6 @@
 # ProfitCalc privacy policy
 
-Effective 17 December 2026
+Effective 2026-12-17
 
 ## Summary
 

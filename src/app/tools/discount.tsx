@@ -5,19 +5,21 @@ import { DEFAULT_DISCOUNT_STEPS, simulateDiscounts } from '../../domain/calc/dis
 import { formatMoney, formatNumber, formatPercent } from '../../domain/currency';
 import { toCalcInput, validateFields } from '../../domain/product';
 import { ToolSource } from '../../features/calculator/ToolSource';
-import { useDraft, useSettings } from '../../state/AppContext';
+import { useDraft, useSettings, useT } from '../../state/AppContext';
 import { AppText, Card, Divider, NumberField, PremiumGate, ResultRow, Screen, toneFor } from '../../ui/components';
 import { spacing } from '../../ui/theme';
 
 export default function DiscountScreen() {
   const { draft } = useDraft();
+  const t = useT();
+  const D = t.discount;
   const { settings } = useSettings();
   const style = settings.numberStyle;
   const [custom, setCustom] = useState('');
   const invalid = Object.keys(validateFields(draft)).length > 0;
 
   const customDecimal = tryDecimal(custom);
-  const customError = custom && (!customDecimal || customDecimal.gt(100)) ? 'Enter 0 to 100' : undefined;
+  const customError = custom && (!customDecimal || customDecimal.gt(100)) ? D.range : undefined;
 
   const sim = useMemo(() => {
     if (invalid) return null;
@@ -38,16 +40,16 @@ export default function DiscountScreen() {
       <PremiumGate feature="discountSimulator">
         {sim ? (
           <>
-            <Card title="Without discount">
-              <ResultRow label="Profit per unit" value={money(sim.base.profit)} tone={toneFor(sim.base.profit)} emphasis />
-              <ResultRow label="Margin" value={formatPercent(sim.base.margin, style)} />
+            <Card title={D.without}>
+              <ResultRow label={t.results.profitPerUnit} value={money(sim.base.profit)} tone={toneFor(sim.base.profit)} emphasis />
+              <ResultRow label={t.common.margin} value={formatPercent(sim.base.margin, style)} />
               <ResultRow
-                label="Maximum discount before a loss"
-                value={sim.maxBreakEvenDiscountPercent ? `${formatNumber(sim.maxBreakEvenDiscountPercent, 1, style)}%` : 'Already at a loss'}
+                label={D.maxBeforeLoss}
+                value={sim.maxBreakEvenDiscountPercent ? `${formatNumber(sim.maxBreakEvenDiscountPercent, 1, style)}%` : D.alreadyLoss}
               />
             </Card>
-            <NumberField label="Try a discount" value={custom} onChangeText={setCustom} suffix="%" error={customError} />
-            <Card title="Discount scenarios" subtitle="Sales lift = extra units needed to earn the same total profit.">
+            <NumberField label={D.tryDiscount} value={custom} onChangeText={setCustom} suffix="%" error={customError} />
+            <Card title={D.scenarios} subtitle={D.scenariosSub}>
               {sim.scenarios.map((s, i) => (
                 <View key={`${s.discountPercent.toString()}-${i}`} style={styles.scenario}>
                   {i > 0 ? <Divider /> : null}
@@ -57,15 +59,15 @@ export default function DiscountScreen() {
                       {money(s.result.profit)}
                     </AppText>
                   </View>
-                  <ResultRow label="Customer pays" value={money(s.result.grossRevenue)} />
-                  <ResultRow label="Margin" value={formatPercent(s.result.margin, style)} />
+                  <ResultRow label={D.customerPays} value={money(s.result.grossRevenue)} />
+                  <ResultRow label={t.common.margin} value={formatPercent(s.result.margin, style)} />
                   <ResultRow
-                    label="Sales lift needed"
+                    label={D.liftNeeded}
                     value={
                       s.requiredVolumeIncrease
                         ? `+${formatPercent(s.requiredVolumeIncrease, style, 0)}`
                         : s.causesLoss || s.result.profit.lte(0)
-                          ? 'Loss on every sale'
+                          ? D.lossEverySale
                           : '—'
                     }
                     tone={s.causesLoss ? 'negative' : 'default'}

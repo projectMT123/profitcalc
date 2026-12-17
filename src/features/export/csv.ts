@@ -1,4 +1,5 @@
 import type { NumberStyle } from '../../domain/currency';
+import { en, type Strings } from '../../i18n';
 import { computeRows, exportColumns, type ExportItem } from './rows';
 
 /**
@@ -19,9 +20,9 @@ export function csvCell(value: string, delimiter: string): string {
   return v;
 }
 
-export function buildCsv(items: readonly ExportItem[], style: NumberStyle, includeDate = false): string {
+export function buildCsv(items: readonly ExportItem[], style: NumberStyle, includeDate = false, t: Strings = en): string {
   const delimiter = csvDelimiter(style);
-  const cols = exportColumns(style, includeDate);
+  const cols = exportColumns(style, includeDate, t);
   const lines = [cols.map((c) => csvCell(c.header, delimiter)).join(delimiter)];
   for (const row of computeRows(items)) {
     lines.push(cols.map((c) => csvCell(c.value(row), delimiter)).join(delimiter));

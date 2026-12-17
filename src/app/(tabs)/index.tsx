@@ -8,13 +8,15 @@ import { ResultsBreakdown, SummaryTiles } from '../../features/calculator/Result
 import { useCalculation } from '../../features/calculator/useCalculation';
 import { FREE_LIMITS } from '../../features/premium/config';
 import { historyLimit, saveProduct } from '../../features/products/actions';
-import { useDb, useDraft, usePremium, useSettings } from '../../state/AppContext';
+import { useDb, useDraft, usePremium, useSettings, useT } from '../../state/AppContext';
 import { AppText, Button, Card, openPaywall } from '../../ui/components';
 import { spacing } from '../../ui/theme';
 import { Screen } from '../../ui/components/Screen';
 
 export default function CalculatorScreen() {
   const db = useDb();
+  const t = useT();
+  const c = t.calculator;
   const navigation = useNavigation();
   const { settings } = useSettings();
   const { isPremium } = usePremium();
@@ -26,22 +28,22 @@ export default function CalculatorScreen() {
     navigation.setOptions({
       headerRight: () => (
         <View style={{ marginRight: spacing.md }}>
-          <Button label="New" variant="ghost" icon="add" compact onPress={confirmReset} />
+          <Button label={c.new} variant="ghost" icon="add" compact onPress={confirmReset} />
         </View>
       ),
     });
   });
 
   function confirmReset() {
-    Alert.alert('Start a new calculation?', 'Unsaved changes will be cleared.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Clear', style: 'destructive', onPress: resetDraft },
+    Alert.alert(c.newTitle, c.newBody, [
+      { text: t.common.cancel, style: 'cancel' },
+      { text: t.common.clear, style: 'destructive', onPress: resetDraft },
     ]);
   }
 
   async function onSave() {
     if (hasErrors) {
-      Alert.alert('Check the highlighted fields', 'Fix the values marked in red before saving.');
+      Alert.alert(c.checkFields, c.checkFieldsBody);
       return;
     }
     setSaving(true);
@@ -50,16 +52,13 @@ export default function CalculatorScreen() {
         existingId: sourceId,
         isPremium,
         logHistory: settings.historyEnabled,
+        untitledName: t.common.untitledProduct,
       });
       if (!out.ok) {
-        Alert.alert(
-          'Saved product limit reached',
-          `The free version keeps up to ${FREE_LIMITS.savedProducts} products. Upgrade to save unlimited products.`,
-          [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'See Premium', onPress: () => openPaywall('unlimitedProducts') },
-          ],
-        );
+        Alert.alert(c.limitTitle, c.limitBody(FREE_LIMITS.savedProducts), [
+          { text: c.notNow, style: 'cancel' },
+          { text: c.seePremium, onPress: () => openPaywall('unlimitedProducts') },
+        ]);
         return;
       }
       loadDraft(
@@ -70,12 +69,12 @@ export default function CalculatorScreen() {
         out.product.id,
       );
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert(out.created ? 'Product saved' : 'Product updated', out.product.name, [
-        { text: 'OK' },
-        { text: 'View products', onPress: () => router.navigate('/products') },
+      Alert.alert(out.created ? c.saved : c.updated, out.product.name, [
+        { text: t.common.ok },
+        { text: c.viewProducts, onPress: () => router.navigate('/products') },
       ]);
     } catch (e) {
-      Alert.alert('Could not save', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(c.saveFailed, e instanceof Error ? e.message : t.common.unknownError);
     } finally {
       setSaving(false);
     }
@@ -86,9 +85,9 @@ export default function CalculatorScreen() {
     try {
       await addHistory(db, draft, { productId: sourceId, limit: historyLimit(isPremium) });
       void Haptics.selectionAsync();
-      Alert.alert('Added to history');
+      Alert.alert(c.addedToHistory);
     } catch (e) {
-      Alert.alert('Could not add to history', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(c.historyFailed, e instanceof Error ? e.message : t.common.unknownError);
     }
   }
 
@@ -97,11 +96,11 @@ export default function CalculatorScreen() {
       footer={
         <View style={styles.actions}>
           <View style={styles.flex}>
-            <Button label="Log" variant="secondary" icon="time-outline" onPress={onLog} disabled={hasErrors || !settings.historyEnabled} accessibilityHint="Adds this calculation to history" />
+            <Button label={c.log} variant="secondary" icon="time-outline" onPress={onLog} disabled={hasErrors || !settings.historyEnabled} accessibilityHint={c.logHint} />
           </View>
           <View style={styles.flex2}>
             <Button
-              label={sourceId ? 'Update product' : 'Save product'}
+              label={sourceId ? c.update : c.save}
               icon="bookmark-outline"
               onPress={onSave}
               loading={saving}
@@ -112,13 +111,13 @@ export default function CalculatorScreen() {
     >
       {sourceId ? (
         <AppText variant="caption" tone="muted">
-          Editing saved product “{draft.name}”
+          {c.editing(draft.name)}
         </AppText>
       ) : null}
       <SummaryTiles result={result} currency={draft.currency} style={settings.numberStyle} />
       {hasErrors ? (
         <Card>
-          <AppText tone="negative">Some values need attention. Results update as soon as they are valid.</AppText>
+          <AppText tone="negative">{c.invalidBanner}</AppText>
         </Card>
       ) : null}
       <ProductForm value={draft} onChange={setDraft} errors={errors} />

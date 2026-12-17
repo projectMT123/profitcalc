@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppProviders, useAppTheme, useSettings } from '../state/AppContext';
+import { AppProviders, useAppTheme, useSettings, useT } from '../state/AppContext';
 import { AppText, Button } from '../ui/components';
 import { spacing } from '../ui/theme';
 
@@ -11,6 +11,7 @@ void SplashScreen.preventAutoHideAsync();
 
 function Navigation() {
   const theme = useAppTheme();
+  const t = useT();
   const { ready } = useSettings();
 
   useEffect(() => {
@@ -40,29 +41,38 @@ function Navigation() {
       <Stack screenOptions={{ headerTintColor: theme.colors.primary, headerTitleStyle: { color: theme.colors.text } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
-        <Stack.Screen name="premium" options={{ presentation: 'modal', title: 'ProfitCalc Premium' }} />
-        <Stack.Screen name="privacy" options={{ title: 'Privacy policy' }} />
-        <Stack.Screen name="product/[id]" options={{ title: 'Edit product' }} />
-        <Stack.Screen name="tools/discount" options={{ title: 'Discount simulator' }} />
-        <Stack.Screen name="tools/target" options={{ title: 'Target price' }} />
-        <Stack.Screen name="tools/roas" options={{ title: 'Contribution & ROAS' }} />
-        <Stack.Screen name="tools/compare" options={{ title: 'Compare products' }} />
+        <Stack.Screen name="premium" options={{ presentation: 'modal', title: t.titles.premium }} />
+        <Stack.Screen name="privacy" options={{ title: t.titles.privacy }} />
+        <Stack.Screen name="product/[id]" options={{ title: t.titles.editProduct }} />
+        <Stack.Screen name="tools/discount" options={{ title: t.titles.discount }} />
+        <Stack.Screen name="tools/target" options={{ title: t.titles.target }} />
+        <Stack.Screen name="tools/roas" options={{ title: t.titles.roas }} />
+        <Stack.Screen name="tools/compare" options={{ title: t.titles.compare }} />
       </Stack>
     </ThemeProvider>
   );
 }
 
-function FatalError({ message, onRetry }: { message: string; onRetry: () => void }) {
+function FatalError({
+  message,
+  onRetry,
+  prefixDataError = false,
+}: {
+  message: string;
+  onRetry: () => void;
+  prefixDataError?: boolean;
+}) {
   const { colors } = useAppTheme();
+  const t = useT();
   return (
     <View style={[styles.fatal, { backgroundColor: colors.background }]}>
       <AppText variant="title" align="center">
-        Something went wrong
+        {t.common.somethingWrong}
       </AppText>
       <AppText align="center" tone="muted">
-        {message}
+        {prefixDataError ? t.errors.dataOpen(message) : message}
       </AppText>
-      <Button label="Try again" onPress={onRetry} />
+      <Button label={t.common.tryAgain} onPress={onRetry} />
     </View>
   );
 }
@@ -79,7 +89,8 @@ export default function RootLayout() {
     <SafeAreaProvider>
       {dbError ? (
         <FatalError
-          message={`Your data could not be opened. ${dbError.message}`}
+          message={dbError.message}
+          prefixDataError
           onRetry={() => {
             setDbError(null);
             setAttempt((a) => a + 1);

@@ -2,9 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { PREMIUM_FALLBACK_PRICE, PREMIUM_FEATURE_COPY, type PremiumFeature } from '../features/premium/config';
-import { useAppTheme, usePremium } from '../state/AppContext';
-import { AppText, Button, Card, Screen } from '../ui/components';
+import type { StoreErrorKind } from '../features/premium/controller';
+import { PREMIUM_FALLBACK_PRICE, type PremiumFeature } from '../features/premium/config';
+import type { Strings } from '../i18n';
+import { useAppTheme, usePremium, useT } from '../state/AppContext';
+import { AppText, Button, Card, Screen, featureCopy } from '../ui/components';
 import { spacing } from '../ui/theme';
 
 const ORDER: PremiumFeature[] = [
@@ -17,31 +19,45 @@ const ORDER: PremiumFeature[] = [
   'unlimitedHistory',
 ];
 
+export function storeErrorText(t: Strings, kind: StoreErrorKind): string {
+  const map: Record<StoreErrorKind, string> = {
+    cancelled: t.store.cancelled,
+    'already-owned': t.store.alreadyOwned,
+    network: t.store.network,
+    unavailable: t.store.unavailable,
+    pending: t.store.pending,
+    unknown: t.store.unknown,
+  };
+  return map[kind];
+}
+
 export default function PremiumScreen() {
   const { colors } = useAppTheme();
   const { feature } = useLocalSearchParams<{ feature?: string }>();
   const premium = usePremium();
+  const t = useT();
+  const P = t.premium;
   const highlighted = ORDER.includes(feature as PremiumFeature) ? (feature as PremiumFeature) : null;
   const price = premium.product?.displayPrice ?? PREMIUM_FALLBACK_PRICE;
 
   useEffect(() => {
     if (premium.lastError) {
-      Alert.alert('Purchase', premium.lastError.message);
+      Alert.alert(P.purchase, storeErrorText(t, premium.lastError.kind));
       premium.clearError();
     }
-  }, [premium.lastError, premium]);
+  }, [premium.lastError, premium, P, t]);
 
   if (premium.isPremium) {
     return (
       <Screen contentStyle={styles.center}>
         <Ionicons name="checkmark-circle" size={72} color={colors.positive} />
         <AppText variant="title" align="center">
-          Premium is active
+          {P.activeTitle}
         </AppText>
         <AppText tone="muted" align="center">
-          Every tool is unlocked. Thank you for supporting an independent, ad-free app.
+          {P.activeBody}
         </AppText>
-        <Button label="Done" onPress={() => router.back()} />
+        <Button label={t.common.done} onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -51,34 +67,34 @@ export default function PremiumScreen() {
       footer={
         <View style={{ gap: spacing.sm }}>
           <Button
-            label={`Unlock for ${price}`}
+            label={P.unlockFor(price)}
             variant="premium"
             icon="diamond"
             onPress={() => void premium.purchase()}
             loading={premium.busy}
             disabled={premium.status === 'pending'}
           />
-          <Button label="Restore purchase" variant="ghost" onPress={() => void premium.restore()} disabled={premium.busy} />
+          <Button label={P.restore} variant="ghost" onPress={() => void premium.restore()} disabled={premium.busy} />
         </View>
       }
     >
       <View style={styles.hero}>
         <Ionicons name="diamond" size={48} color={colors.premium} />
         <AppText variant="title" align="center">
-          ProfitCalc Premium
+          {t.titles.premium}
         </AppText>
         <AppText tone="muted" align="center">
-          One-time purchase. No subscription, no ads, yours forever on every device signed in to the same store account.
+          {P.heroBody}
         </AppText>
       </View>
       {premium.status === 'pending' ? (
         <Card>
-          <AppText>Your purchase is waiting for approval. Premium unlocks automatically once the store confirms it.</AppText>
+          <AppText>{P.pending}</AppText>
         </Card>
       ) : null}
       <Card>
         {ORDER.map((f) => {
-          const copy = PREMIUM_FEATURE_COPY[f];
+          const copy = featureCopy(t, f);
           const active = f === highlighted;
           return (
             <View key={f} style={styles.feature} accessible accessibilityLabel={`${copy.title}. ${copy.body}`}>
@@ -96,7 +112,7 @@ export default function PremiumScreen() {
         })}
       </Card>
       <AppText variant="caption" tone="muted" align="center">
-        Payment is charged to your App Store or Google Play account. The free calculator stays free.
+        {P.footer}
       </AppText>
     </Screen>
   );

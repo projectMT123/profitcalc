@@ -1,5 +1,6 @@
 import { toDecimal } from '../../domain/calc/decimal';
 import { formatMoney, formatPercent, formatRatio, type NumberStyle } from '../../domain/currency';
+import { en, type Strings } from '../../i18n';
 import { computeRows, type ExportItem } from './rows';
 
 export function escapeHtml(s: string): string {
@@ -14,12 +15,15 @@ export function escapeHtml(s: string): string {
 export interface PdfOptions {
   title: string;
   style: NumberStyle;
+  strings?: Strings;
   generatedAt?: Date;
 }
 
 /** Self-contained HTML (no external assets) rendered to PDF by expo-print. */
 export function buildReportHtml(items: readonly ExportItem[], options: PdfOptions): string {
   const { style } = options;
+  const t = options.strings ?? en;
+  const L = t.export.pdf;
   const when = (options.generatedAt ?? new Date()).toISOString().slice(0, 16).replace('T', ' ');
   const sections = computeRows(items)
     .map(({ item, result: r }) => {
@@ -27,37 +31,37 @@ export function buildReportHtml(items: readonly ExportItem[], options: PdfOption
       const c = f.currency;
       const m = (d: Parameters<typeof formatMoney>[0]) => escapeHtml(formatMoney(d, c, { style }));
       const rows: [string, string][] = [
-        ['Price paid by customer (incl. VAT)', m(r.grossRevenue)],
-        ['VAT', m(r.vatAmount)],
-        ['Net revenue', m(r.netRevenue)],
-        ['Product cost', m(toDecimal(f.productCost))],
-        ['Shipping', m(toDecimal(f.shippingCost))],
-        ['Packaging', m(toDecimal(f.packagingCost))],
-        ['Advertising', m(toDecimal(f.advertisingCost))],
-        ['Other costs', m(toDecimal(f.otherCosts))],
-        ['Marketplace fees', m(r.marketplaceFee)],
-        ['Payment fees', m(r.paymentFee)],
-        ['Total costs', m(r.totalCosts)],
-        ['Contribution margin', m(r.contributionMargin)],
-        ['Profit per unit', m(r.profit)],
-        ['Margin', escapeHtml(formatPercent(r.margin, style))],
-        ['Markup', escapeHtml(formatPercent(r.markup, style))],
-        ['Break-even ROAS', escapeHtml(formatRatio(r.breakEvenRoas, style))],
-        ['Break-even price (incl. VAT)', r.breakEvenPriceGross ? m(r.breakEvenPriceGross) : '—'],
+        [L.customerPays, m(r.grossRevenue)],
+        [L.vat, m(r.vatAmount)],
+        [L.netRevenue, m(r.netRevenue)],
+        [L.productCost, m(toDecimal(f.productCost))],
+        [L.shipping, m(toDecimal(f.shippingCost))],
+        [L.packaging, m(toDecimal(f.packagingCost))],
+        [L.advertising, m(toDecimal(f.advertisingCost))],
+        [L.otherCosts, m(toDecimal(f.otherCosts))],
+        [L.marketplaceFees, m(r.marketplaceFee)],
+        [L.paymentFees, m(r.paymentFee)],
+        [L.totalCosts, m(r.totalCosts)],
+        [L.contribution, m(r.contributionMargin)],
+        [L.profit, m(r.profit)],
+        [L.margin, escapeHtml(formatPercent(r.margin, style))],
+        [L.markup, escapeHtml(formatPercent(r.markup, style))],
+        [L.roas, escapeHtml(formatRatio(r.breakEvenRoas, style))],
+        [L.breakEven, r.breakEvenPriceGross ? m(r.breakEvenPriceGross) : '—'],
       ];
       const profitClass = r.profit.isNegative() ? 'neg' : 'pos';
       return `
       <section>
-        <h2>${escapeHtml(f.name || 'Untitled product')}${f.sku ? ` <small>${escapeHtml(f.sku)}</small>` : ''}</h2>
+        <h2>${escapeHtml(f.name || t.common.untitledProduct)}${f.sku ? ` <small>${escapeHtml(f.sku)}</small>` : ''}</h2>
         ${item.date ? `<p class="meta">${escapeHtml(new Date(item.date).toISOString().slice(0, 16).replace('T', ' '))}</p>` : ''}
-        <p class="headline ${profitClass}">${m(r.profit)} <span>${escapeHtml(formatPercent(r.margin, style))} margin</span></p>
+        <p class="headline ${profitClass}">${m(r.profit)} <span>${escapeHtml(formatPercent(r.margin, style))} ${escapeHtml(L.marginWord)}</span></p>
         <table>${rows.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td class="num">${v}</td></tr>`).join('')}</table>
       </section>`;
     })
     .join('');
 
   return `<!DOCTYPE html>
-<html><head><meta charset="utf-8" />
+<html lang="${t.locale}"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(options.title)}</title>
 <style>
@@ -78,8 +82,8 @@ export function buildReportHtml(items: readonly ExportItem[], options: PdfOption
   footer { color: #94a3b8; font-size: 10px; margin-top: 24px; }
 </style></head>
 <body>
-<header><h1>${escapeHtml(options.title)}</h1><p>Generated ${escapeHtml(when)} UTC · ${items.length} item${items.length === 1 ? '' : 's'}</p></header>
-${sections || '<p>No items.</p>'}
-<footer>Generated with ProfitCalc. Figures are per unit and rounded for display.</footer>
+<header><h1>${escapeHtml(options.title)}</h1><p>${escapeHtml(L.generated(when, items.length))}</p></header>
+${sections || `<p>${escapeHtml(L.noItems)}</p>`}
+<footer>${escapeHtml(L.footer)}</footer>
 </body></html>`;
 }

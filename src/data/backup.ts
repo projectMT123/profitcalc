@@ -36,9 +36,19 @@ export interface Backup {
   history: HistoryEntry[];
 }
 
+export type BackupErrorCode = 'notJson' | 'notOurs' | 'damaged' | 'tooLarge';
+
+const BACKUP_MESSAGES: Record<BackupErrorCode, string> = {
+  notJson: 'This file is not a valid ProfitCalc backup (not JSON).',
+  notOurs: 'This file is not a ProfitCalc backup.',
+  damaged: 'This backup is damaged or was made by a newer version of ProfitCalc.',
+  tooLarge: 'This file is too large to be a ProfitCalc backup.',
+};
+
+/** `code` is translated by the UI; `message` is the English fallback. */
 export class BackupError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(public readonly code: BackupErrorCode) {
+    super(BACKUP_MESSAGES[code]);
     this.name = 'BackupError';
   }
 }
@@ -59,16 +69,12 @@ export function parseBackup(json: string): Backup {
   try {
     raw = JSON.parse(json);
   } catch {
-    throw new BackupError('This file is not a valid ProfitCalc backup (not JSON).');
+    throw new BackupError('notJson');
   }
   const parsed = backupSchema.safeParse(raw);
   if (!parsed.success) {
     const isOurs = typeof raw === 'object' && raw !== null && (raw as { format?: unknown }).format === BACKUP_FORMAT;
-    throw new BackupError(
-      isOurs
-        ? 'This backup is damaged or was made by a newer version of ProfitCalc.'
-        : 'This file is not a ProfitCalc backup.',
-    );
+    throw new BackupError(isOurs ? 'damaged' : 'notOurs');
   }
   return { ...parsed.data, format: BACKUP_FORMAT, settings: parseSettings(parsed.data.settings) };
 }

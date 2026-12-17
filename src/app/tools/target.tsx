@@ -4,11 +4,13 @@ import { priceForTarget, type TargetKind } from '../../domain/calc/pricing';
 import { formatMoney, formatPercent } from '../../domain/currency';
 import { toCalcInput, validateFields } from '../../domain/product';
 import { ToolSource } from '../../features/calculator/ToolSource';
-import { useDraft, useSettings } from '../../state/AppContext';
+import { useDraft, useSettings, useT } from '../../state/AppContext';
 import { AppText, Button, Card, NumberField, PremiumGate, ResultRow, Screen, Segmented, SwitchRow } from '../../ui/components';
 
 export default function TargetPriceScreen() {
   const { draft, setDraft } = useDraft();
+  const t = useT();
+  const T = t.target;
   const { settings } = useSettings();
   const style = settings.numberStyle;
   const [kind, setKind] = useState<TargetKind>('margin');
@@ -16,17 +18,17 @@ export default function TargetPriceScreen() {
   const [includeAds, setIncludeAds] = useState(true);
   const invalid = Object.keys(validateFields(draft)).length > 0;
 
-  const t = tryDecimal(target);
-  const targetError = !t ? 'Enter a number' : kind === 'margin' && t.gte(100) ? 'Margin must be below 100%' : undefined;
+  const tv = tryDecimal(target);
+  const targetError = !tv ? T.enterNumber : kind === 'margin' && tv.gte(100) ? T.marginBelow100 : undefined;
 
   const outcome = useMemo(() => {
-    if (invalid || targetError || !t) return null;
+    if (invalid || targetError || !tv) return null;
     try {
-      return priceForTarget(toCalcInput(draft), { kind, targetPercent: t.toString(), includeAdvertising: includeAds });
+      return priceForTarget(toCalcInput(draft), { kind, targetPercent: tv.toString(), includeAdvertising: includeAds });
     } catch {
       return null;
     }
-  }, [draft, invalid, kind, t, targetError, includeAds]);
+  }, [draft, invalid, kind, tv, targetError, includeAds]);
 
   const money = (d: Parameters<typeof formatMoney>[0]) => formatMoney(d, draft.currency, { style });
 
@@ -40,38 +42,38 @@ export default function TargetPriceScreen() {
     <Screen>
       <ToolSource fields={draft} style={style} invalid={invalid} />
       <PremiumGate feature="targetPrice">
-        <Card title="Your target">
+        <Card title={T.yourTarget}>
           <Segmented
-            label="Target type"
+            label={T.type}
             value={kind}
             onChange={setKind}
             options={[
-              { value: 'margin', label: 'Profit margin' },
-              { value: 'markup', label: 'Markup' },
+              { value: 'margin', label: T.margin },
+              { value: 'markup', label: T.markup },
             ]}
           />
-          <NumberField label={kind === 'margin' ? 'Target margin' : 'Target markup'} value={target} onChangeText={setTarget} suffix="%" error={targetError} />
-          <SwitchRow label="Cover advertising cost" value={includeAds} onChange={setIncludeAds} />
+          <NumberField label={kind === 'margin' ? T.targetMargin : T.targetMarkup} value={target} onChangeText={setTarget} suffix="%" error={targetError} />
+          <SwitchRow label={T.coverAds} value={includeAds} onChange={setIncludeAds} />
         </Card>
         {outcome && outcome.ok ? (
-          <Card title="Price to charge">
-            <ResultRow label="List price incl. VAT" value={money(outcome.value.listPriceGross)} emphasis />
-            <ResultRow label="List price excl. VAT" value={money(outcome.value.listPriceNet)} />
+          <Card title={T.priceToCharge}>
+            <ResultRow label={T.listGross} value={money(outcome.value.listPriceGross)} emphasis />
+            <ResultRow label={T.listNet} value={money(outcome.value.listPriceNet)} />
             {outcome.value.listPriceNet.eq(outcome.value.netPrice) ? null : (
-              <ResultRow label="After your discount (incl. VAT)" value={money(outcome.value.grossPrice)} />
+              <ResultRow label={T.afterDiscount} value={money(outcome.value.grossPrice)} />
             )}
-            <ResultRow label="Resulting margin" value={formatPercent(outcome.value.marginRate, style)} />
+            <ResultRow label={T.resultingMargin} value={formatPercent(outcome.value.marginRate, style)} />
             <AppText variant="caption" tone="muted">
-              Includes all fees that grow with price, VAT and your current discount.
+              {T.includesNote}
             </AppText>
-            <Button label="Use this price in the calculator" variant="secondary" icon="arrow-undo-outline" onPress={applyPrice} />
+            <Button label={T.usePrice} variant="secondary" icon="arrow-undo-outline" onPress={applyPrice} />
           </Card>
         ) : outcome && !outcome.ok ? (
           <Card>
             <AppText tone="negative">
               {outcome.reason === 'discount-100'
-                ? 'With a 100% discount no price can reach this target.'
-                : 'This target cannot be reached: percentage fees plus the target take 100% or more of the price. Lower the target or the fees.'}
+                ? T.discount100
+                : T.unreachable}
             </AppText>
           </Card>
         ) : null}

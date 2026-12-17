@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
-import { useAppTheme, useSettings } from '../../state/AppContext';
+import { useAppTheme, useSettings, useT } from '../../state/AppContext';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -16,6 +16,7 @@ function icon(name: IconName) {
 export default function TabsLayout() {
   const { colors } = useAppTheme();
   const { settings } = useSettings();
+  const t = useT();
   if (!settings.onboardingCompleted) return <Redirect href="/onboarding" />;
 
   return (
@@ -29,11 +30,11 @@ export default function TabsLayout() {
         headerShadowVisible: false,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Calculator', tabBarIcon: icon('calculator-outline') }} />
-      <Tabs.Screen name="products" options={{ title: 'Products', tabBarIcon: icon('cube-outline') }} />
-      <Tabs.Screen name="tools" options={{ title: 'Tools', tabBarIcon: icon('analytics-outline') }} />
-      <Tabs.Screen name="history" options={{ title: 'History', tabBarIcon: icon('time-outline') }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon('settings-outline') }} />
+      <Tabs.Screen name="index" options={{ title: t.tabs.calculator, tabBarIcon: icon('calculator-outline') }} />
+      <Tabs.Screen name="products" options={{ title: t.tabs.products, tabBarIcon: icon('cube-outline') }} />
+      <Tabs.Screen name="tools" options={{ title: t.tabs.tools, tabBarIcon: icon('analytics-outline') }} />
+      <Tabs.Screen name="history" options={{ title: t.tabs.history, tabBarIcon: icon('time-outline') }} />
+      <Tabs.Screen name="settings" options={{ title: t.tabs.settings, tabBarIcon: icon('settings-outline') }} />
     </Tabs>
   );
 }

@@ -12,6 +12,8 @@ import {
   SwitchRow,
   TextField,
 } from '../../ui/components';
+import { currencyName, errorText } from '../../i18n';
+import { useT } from '../../state/AppContext';
 import { spacing } from '../../ui/theme';
 
 interface Props {
@@ -21,10 +23,16 @@ interface Props {
   showIdentity?: boolean;
 }
 
-const currencyOptions = CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${c.symbol}`, description: c.name }));
 
 export function ProductForm({ value, onChange, errors, showIdentity = true }: Props) {
+  const t = useT();
+  const f = t.form;
   const [currencyOpen, setCurrencyOpen] = useState(false);
+  const currencyOptions = CURRENCIES.map((c) => ({
+    value: c.code,
+    label: `${c.code} · ${c.symbol}`,
+    description: currencyName(t, c.code, c.name),
+  }));
   const currency = getCurrency(value.currency);
   const set = <K extends keyof ProductFields>(key: K, v: ProductFields[K]) => onChange({ ...value, [key]: v });
 
@@ -32,8 +40,8 @@ export function ProductForm({ value, onChange, errors, showIdentity = true }: Pr
     <NumberField
       label={label}
       value={value[key]}
-      onChangeText={(t) => set(key, t)}
-      error={errors[key]}
+      onChangeText={(v) => set(key, v)}
+      error={errorText(t, errors[key])}
       hint={hint}
       suffix={currency.symbol}
       testID={`field-${key}`}
@@ -43,8 +51,8 @@ export function ProductForm({ value, onChange, errors, showIdentity = true }: Pr
     <NumberField
       label={label}
       value={value[key]}
-      onChangeText={(t) => set(key, t)}
-      error={errors[key]}
+      onChangeText={(v) => set(key, v)}
+      error={errorText(t, errors[key])}
       hint={hint}
       suffix="%"
       testID={`field-${key}`}
@@ -54,80 +62,80 @@ export function ProductForm({ value, onChange, errors, showIdentity = true }: Pr
   return (
     <View style={styles.stack}>
       {showIdentity ? (
-        <Card title="Product">
-          <TextField label="Name" value={value.name} onChangeText={(t) => set('name', t)} maxLength={120} placeholder="e.g. Ceramic mug" />
-          <TextField label="SKU (optional)" value={value.sku} onChangeText={(t) => set('sku', t)} maxLength={64} />
+        <Card title={f.product}>
+          <TextField label={f.name} value={value.name} onChangeText={(v) => set('name', v)} maxLength={120} placeholder={f.namePlaceholder} />
+          <TextField label={f.sku} value={value.sku} onChangeText={(v) => set('sku', v)} maxLength={64} />
         </Card>
       ) : null}
 
-      <Card title="Selling price">
+      <Card title={f.sellingPriceCard}>
         <ListRow
-          title="Currency"
-          subtitle={`${currency.code} · ${currency.name}`}
+          title={f.currency}
+          subtitle={`${currency.code} · ${currencyName(t, currency.code, currency.name)}`}
           icon="cash-outline"
           onPress={() => setCurrencyOpen(true)}
-          accessibilityHint="Opens the currency list"
+          accessibilityHint={f.openCurrencies}
         />
         <View style={styles.row}>
-          {money('sellingPrice', 'Selling price')}
-          {percent('vatRatePercent', 'VAT rate')}
+          {money('sellingPrice', f.sellingPrice)}
+          {percent('vatRatePercent', f.vatRate)}
         </View>
         <SwitchRow
-          label="Price includes VAT"
-          description={value.priceIncludesVat ? 'The price above is what the customer pays.' : 'VAT will be added on top of the price above.'}
+          label={f.priceIncludesVat}
+          description={value.priceIncludesVat ? f.priceIncludesVatOn : f.priceIncludesVatOff}
           value={value.priceIncludesVat}
           onChange={(v) => set('priceIncludesVat', v)}
         />
-        {percent('discountPercent', 'Discount', 'Applied to the selling price.')}
+        {percent('discountPercent', f.discount, f.discountHint)}
       </Card>
 
-      <Card title="Costs per unit" subtitle="Enter costs without reclaimable VAT.">
+      <Card title={f.costs} subtitle={f.costsHint}>
         <View style={styles.row}>
-          {money('productCost', 'Product cost')}
-          {money('shippingCost', 'Shipping')}
+          {money('productCost', f.productCost)}
+          {money('shippingCost', f.shipping)}
         </View>
         <View style={styles.row}>
-          {money('packagingCost', 'Packaging')}
-          {money('advertisingCost', 'Advertising', 'Ad spend per sale')}
+          {money('packagingCost', f.packaging)}
+          {money('advertisingCost', f.advertising, f.advertisingHint)}
         </View>
-        {money('otherCosts', 'Other costs')}
+        {money('otherCosts', f.otherCosts)}
       </Card>
 
-      <Card title="Fees and commissions">
+      <Card title={f.fees}>
         <AppText variant="label" tone="muted">
-          Marketplace commission
+          {f.marketplaceCommission}
         </AppText>
         <View style={styles.row}>
-          {percent('marketplaceFeePercent', 'Percentage')}
-          {money('marketplaceFeeFixed', 'Fixed per order')}
+          {percent('marketplaceFeePercent', f.percentage)}
+          {money('marketplaceFeeFixed', f.fixedPerOrder)}
         </View>
         <AppText variant="label" tone="muted">
-          Payment / transaction fee
+          {f.paymentFee}
         </AppText>
         <View style={styles.row}>
-          {percent('paymentFeePercent', 'Percentage')}
-          {money('paymentFeeFixed', 'Fixed per order')}
+          {percent('paymentFeePercent', f.percentage)}
+          {money('paymentFeeFixed', f.fixedPerOrder)}
         </View>
         <Segmented
-          label="Percentage fees are charged on"
+          label={f.feesChargedOn}
           value={value.feeBase}
           onChange={(v) => set('feeBase', v)}
           options={[
-            { value: 'gross', label: 'Price incl. VAT' },
-            { value: 'net', label: 'Price excl. VAT' },
+            { value: 'gross', label: f.priceInclVat },
+            { value: 'net', label: f.priceExclVat },
           ]}
         />
       </Card>
 
       {showIdentity ? (
-        <Card title="Notes">
-          <TextField label="Notes (optional)" value={value.notes} onChangeText={(t) => set('notes', t)} multiline maxLength={1000} />
+        <Card title={f.notes}>
+          <TextField label={f.notesOptional} value={value.notes} onChangeText={(v) => set('notes', v)} multiline maxLength={1000} />
         </Card>
       ) : null}
 
       <OptionSheet
         visible={currencyOpen}
-        title="Currency"
+        title={f.currency}
         options={currencyOptions}
         selected={value.currency}
         onSelect={(code) => set('currency', code)}

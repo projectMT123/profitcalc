@@ -7,12 +7,13 @@ import { ProductForm } from '../../features/calculator/ProductForm';
 import { SummaryTiles } from '../../features/calculator/ResultsPanel';
 import { useCalculation } from '../../features/calculator/useCalculation';
 import { saveProduct } from '../../features/products/actions';
-import { useDb, usePremium, useSettings } from '../../state/AppContext';
+import { useDb, usePremium, useSettings, useT } from '../../state/AppContext';
 import { AppText, Button, EmptyState, Screen } from '../../ui/components';
 
 export default function EditProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
+  const t = useT();
   const navigation = useNavigation();
   const { settings } = useSettings();
   const { isPremium } = usePremium();
@@ -45,15 +46,20 @@ export default function EditProductScreen() {
   async function save() {
     if (!fields || !id) return;
     if (calc.hasErrors) {
-      Alert.alert('Check the highlighted fields');
+      Alert.alert(t.calculator.checkFields, t.calculator.checkFieldsBody);
       return;
     }
     setSaving(true);
     try {
-      await saveProduct(db, fields, { existingId: id, isPremium, logHistory: settings.historyEnabled });
+      await saveProduct(db, fields, {
+        existingId: id,
+        isPremium,
+        logHistory: settings.historyEnabled,
+        untitledName: t.common.untitledProduct,
+      });
       router.back();
     } catch (e) {
-      Alert.alert('Could not save', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(t.calculator.saveFailed, e instanceof Error ? e.message : t.common.unknownError);
     } finally {
       setSaving(false);
     }
@@ -62,14 +68,14 @@ export default function EditProductScreen() {
   if (missing) {
     return (
       <Screen>
-        <EmptyState icon="alert-circle-outline" title="Product not found" body="It may have been deleted." />
+        <EmptyState icon="alert-circle-outline" title={t.common.notFound} body="" />
       </Screen>
     );
   }
   if (!fields) {
     return (
       <Screen>
-        <AppText tone="muted">Loading…</AppText>
+        <AppText tone="muted">{t.common.loading}</AppText>
       </Screen>
     );
   }
@@ -78,7 +84,7 @@ export default function EditProductScreen() {
     <Screen
       footer={
         <View>
-          <Button label="Save changes" icon="checkmark" onPress={save} loading={saving} />
+          <Button label={t.calculator.update} icon="checkmark" onPress={save} loading={saving} />
         </View>
       }
     >

@@ -5,6 +5,7 @@ import { percentString, type ProductDefaults } from './product';
 const codes = CURRENCIES.map((c) => c.code) as [CurrencyCode, ...CurrencyCode[]];
 
 export const settingsSchema = z.object({
+  language: z.enum(['system', 'en', 'mk']),
   themeMode: z.enum(['system', 'light', 'dark']),
   defaultCurrency: z.enum(codes),
   defaultVatPercent: percentString,
@@ -19,6 +20,7 @@ export const settingsSchema = z.object({
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: 'system',
   themeMode: 'system',
   defaultCurrency: DEFAULT_CURRENCY,
   defaultVatPercent: '18',

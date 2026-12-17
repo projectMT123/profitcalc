@@ -19,9 +19,9 @@ export function historyLimit(isPremium: boolean): number | null {
 export async function saveProduct(
   db: Db,
   fields: ProductFields,
-  options: { existingId: string | null; isPremium: boolean; logHistory: boolean },
+  options: { existingId: string | null; isPremium: boolean; logHistory: boolean; untitledName?: string },
 ): Promise<SaveOutcome> {
-  const named: ProductFields = { ...fields, name: fields.name.trim() || 'Untitled product' };
+  const named: ProductFields = { ...fields, name: fields.name.trim() || (options.untitledName ?? 'Untitled product') };
   let product: Product;
   let created = false;
   if (options.existingId) {

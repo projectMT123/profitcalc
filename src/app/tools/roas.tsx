@@ -4,17 +4,19 @@ import { analyzeRoas } from '../../domain/calc/roas';
 import { formatMoney, formatPercent, formatRatio } from '../../domain/currency';
 import { toCalcInput, validateFields } from '../../domain/product';
 import { ToolSource } from '../../features/calculator/ToolSource';
-import { useDraft, useSettings } from '../../state/AppContext';
+import { useDraft, useSettings, useT } from '../../state/AppContext';
 import { AppText, Card, NumberField, PremiumGate, ResultRow, Screen, toneFor } from '../../ui/components';
 
 export default function RoasScreen() {
   const { draft } = useDraft();
+  const t = useT();
+  const R = t.roas;
   const { settings } = useSettings();
   const style = settings.numberStyle;
   const [targetMargin, setTargetMargin] = useState('10');
   const invalid = Object.keys(validateFields(draft)).length > 0;
   const tm = tryDecimal(targetMargin);
-  const tmError = !tm || tm.gte(100) ? 'Enter a margin below 100%' : undefined;
+  const tmError = !tm || tm.gte(100) ? R.marginBelow100 : undefined;
 
   const analysis = useMemo(() => {
     if (invalid || tmError || !tm) return null;
@@ -37,26 +39,30 @@ export default function RoasScreen() {
       <PremiumGate feature="roas">
         {analysis ? (
           <>
-            <Card title="Contribution margin" subtitle="What each sale leaves to pay for advertising and profit.">
-              <ResultRow label="Revenue per sale" value={money(analysis.revenuePerSale)} hint={settings.roasBasis === 'gross' ? 'Incl. VAT' : 'Excl. VAT'} />
-              <ResultRow label="Contribution per sale" value={money(analysis.contributionPerSale)} tone={toneFor(analysis.contributionPerSale)} emphasis />
-              <ResultRow label="Contribution ratio" value={formatPercent(contributionRatio, style)} hint="Of revenue used for ROAS" />
+            <Card title={R.contribution} subtitle={R.contributionSub}>
+              <ResultRow
+                label={R.revenuePerSale}
+                value={money(analysis.revenuePerSale)}
+                hint={settings.roasBasis === 'gross' ? t.settings.inclVat : t.settings.exclVat}
+              />
+              <ResultRow label={R.contributionPerSale} value={money(analysis.contributionPerSale)} tone={toneFor(analysis.contributionPerSale)} emphasis />
+              <ResultRow label={R.contributionRatio} value={formatPercent(contributionRatio, style)} hint={R.contributionRatioHint} />
             </Card>
-            <Card title="Break-even">
-              <ResultRow label="Break-even ROAS" value={formatRatio(analysis.breakEvenRoas, style)} emphasis />
-              <ResultRow label="Break-even ACoS" value={formatPercent(analysis.breakEvenAcos, style)} />
-              <ResultRow label="Max cost per acquisition" value={analysis.breakEvenCpa ? money(analysis.breakEvenCpa) : '—'} />
+            <Card title={R.breakEven}>
+              <ResultRow label={t.results.breakEvenRoas} value={formatRatio(analysis.breakEvenRoas, style)} emphasis />
+              <ResultRow label={t.results.breakEvenAcos} value={formatPercent(analysis.breakEvenAcos, style)} />
+              <ResultRow label={R.maxCpa} value={analysis.breakEvenCpa ? money(analysis.breakEvenCpa) : '—'} />
               {!analysis.breakEvenRoas ? (
-                <AppText tone="negative">This product loses money before advertising, so no ROAS can break even.</AppText>
+                <AppText tone="negative">{R.lossBeforeAds}</AppText>
               ) : null}
             </Card>
-            <Card title="Profit target">
-              <NumberField label="Desired profit margin after ads" value={targetMargin} onChangeText={setTargetMargin} suffix="%" error={tmError} />
-              <ResultRow label="Target ROAS" value={formatRatio(analysis.targetRoas, style)} emphasis />
-              <ResultRow label="Max ad spend per sale" value={analysis.targetCpa ? money(analysis.targetCpa) : '—'} />
+            <Card title={R.profitTarget}>
+              <NumberField label={R.desiredMargin} value={targetMargin} onChangeText={setTargetMargin} suffix="%" error={tmError} />
+              <ResultRow label={R.targetRoas} value={formatRatio(analysis.targetRoas, style)} emphasis />
+              <ResultRow label={R.maxAdSpend} value={analysis.targetCpa ? money(analysis.targetCpa) : '—'} />
               {analysis.breakEvenRoas && !analysis.targetRoas ? (
                 <AppText variant="caption" tone="negative">
-                  The contribution margin is too small to keep this profit margin with any ad spend.
+                  {R.tooSmall}
                 </AppText>
               ) : null}
             </Card>

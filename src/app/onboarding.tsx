@@ -2,33 +2,20 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useAppTheme, useSettings } from '../state/AppContext';
+import { useAppTheme, useSettings, useT } from '../state/AppContext';
 import { AppText, Button, Screen } from '../ui/components';
 import { radius, spacing } from '../ui/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-const PAGES: { icon: IconName; title: string; body: string }[] = [
-  {
-    icon: 'calculator',
-    title: 'Know your real profit',
-    body: 'Enter your price, costs, VAT, marketplace commissions and payment fees. ProfitCalc shows the profit, margin and markup that are actually left for you.',
-  },
-  {
-    icon: 'trending-up',
-    title: 'Price with confidence',
-    body: 'Simulate discounts, find the price for a target margin and calculate the break-even ROAS before you spend on ads.',
-  },
-  {
-    icon: 'lock-closed',
-    title: 'Private and offline',
-    body: 'No account, no ads, no tracking. Your products stay on your phone, and you can back them up to a file whenever you like.',
-  },
-];
+const ICONS: IconName[] = ['calculator', 'trending-up', 'lock-closed'];
 
 export default function OnboardingScreen() {
   const { colors } = useAppTheme();
   const { update } = useSettings();
+  const t = useT();
+  const O = t.onboarding;
+  const PAGES = O.pages.map((p, i) => ({ ...p, icon: ICONS[i] ?? 'calculator' }));
   const [page, setPage] = useState(0);
   const current = PAGES[page]!;
   const last = page === PAGES.length - 1;
@@ -44,7 +31,7 @@ export default function OnboardingScreen() {
       contentStyle={styles.content}
       footer={
         <View style={styles.footer}>
-          <View style={styles.dots} accessibilityLabel={`Step ${page + 1} of ${PAGES.length}`}>
+          <View style={styles.dots} accessibilityLabel={O.step(page + 1, PAGES.length)}>
             {PAGES.map((p, i) => (
               <View key={p.title} style={[styles.dot, { backgroundColor: i === page ? colors.primary : colors.border }]} />
             ))}
@@ -52,11 +39,11 @@ export default function OnboardingScreen() {
           <View style={styles.buttons}>
             {!last ? (
               <View style={styles.flex}>
-                <Button label="Skip" variant="ghost" onPress={finish} />
+                <Button label={O.skip} variant="ghost" onPress={finish} />
               </View>
             ) : null}
             <View style={styles.flex}>
-              <Button label={last ? 'Get started' : 'Next'} onPress={last ? finish : () => setPage(page + 1)} />
+              <Button label={last ? O.start : O.next} onPress={last ? finish : () => setPage(page + 1)} />
             </View>
           </View>
         </View>

@@ -3,10 +3,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { BackupError, backupFileName, createBackup, parseBackup, restoreBackup } from '../../data/backup';
-import { CURRENCIES, getCurrency } from '../../domain/currency';
 import { tryDecimal } from '../../domain/calc/decimal';
+import { CURRENCIES, getCurrency } from '../../domain/currency';
 import { pickJsonFile, shareJson } from '../../features/export/share';
-import { useDb, useDraft, usePremium, useSettings } from '../../state/AppContext';
+import { currencyName, LANGUAGES, type LanguageSetting, type Strings } from '../../i18n';
+import { useDb, useDraft, usePremium, useSettings, useT } from '../../state/AppContext';
 import {
   AppText,
   Button,
@@ -22,27 +23,45 @@ import {
 } from '../../ui/components';
 import { spacing } from '../../ui/theme';
 
-const currencyOptions = CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${c.symbol}`, description: c.name }));
+function errorMessage(t: Strings, e: unknown): string {
+  if (e instanceof BackupError) return t.backup[e.code];
+  return e instanceof Error ? e.message : t.common.unknownError;
+}
 
 export default function SettingsScreen() {
   const db = useDb();
+  const t = useT();
+  const S = t.settings;
   const { settings, update, reload } = useSettings();
   const premium = usePremium();
   const { resetDraft } = useDraft();
   const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
   const [vat, setVat] = useState(settings.defaultVatPercent);
   const [busy, setBusy] = useState<'backup' | 'restore' | null>(null);
 
   const vatDecimal = tryDecimal(vat);
-  const vatError = vat.trim() !== '' && (!vatDecimal || vatDecimal.gt(100)) ? 'Enter a rate between 0 and 100' : undefined;
+  const vatError = vat.trim() !== '' && (!vatDecimal || vatDecimal.gt(100)) ? S.vatRange : undefined;
+
+  const currencyOptions = CURRENCIES.map((c) => ({
+    value: c.code,
+    label: `${c.code} · ${c.symbol}`,
+    description: currencyName(t, c.code, c.name),
+  }));
+  const languageOptions: { value: LanguageSetting; label: string }[] = [
+    { value: 'system', label: S.languageSystem },
+    { value: 'mk', label: LANGUAGES.mk.nativeName },
+    { value: 'en', label: LANGUAGES.en.nativeName },
+  ];
+  const languageLabel = languageOptions.find((o) => o.value === settings.language)?.label ?? S.languageSystem;
 
   async function backup() {
     setBusy('backup');
     try {
       const data = await createBackup(db);
-      await shareJson(JSON.stringify(data, null, 2), backupFileName());
+      await shareJson(JSON.stringify(data, null, 2), backupFileName(), t);
     } catch (e) {
-      Alert.alert('Backup failed', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(S.backupFailed, errorMessage(t, e));
     } finally {
       setBusy(null);
     }
@@ -54,14 +73,18 @@ export default function SettingsScreen() {
       const json = await pickJsonFile();
       if (json === null) return;
       const parsed = parseBackup(json);
-      const summary = `${parsed.products.length} products and ${parsed.history.length} history entries from ${new Date(parsed.exportedAt).toLocaleString()}.`;
-      Alert.alert('Restore backup?', summary, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Merge with current data', onPress: () => void runRestore(parsed, 'merge') },
-        { text: 'Replace current data', style: 'destructive', onPress: () => void runRestore(parsed, 'replace') },
+      const summary = S.restoreSummary(
+        parsed.products.length,
+        parsed.history.length,
+        new Date(parsed.exportedAt).toLocaleString(t.locale),
+      );
+      Alert.alert(S.restoreTitle, summary, [
+        { text: t.common.cancel, style: 'cancel' },
+        { text: S.merge, onPress: () => void runRestore(parsed, 'merge') },
+        { text: S.replace, style: 'destructive', onPress: () => void runRestore(parsed, 'replace') },
       ]);
     } catch (e) {
-      Alert.alert('Restore failed', e instanceof BackupError || e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(S.restoreFailed, errorMessage(t, e));
     } finally {
       setBusy(null);
     }
@@ -72,15 +95,15 @@ export default function SettingsScreen() {
       const result = await restoreBackup(db, parsed, mode);
       await reload();
       resetDraft();
-      Alert.alert('Restore complete', `${result.products} products and ${result.history} history entries restored.`);
+      Alert.alert(S.restoreDone, S.restoreDoneBody(result.products, result.history));
     } catch (e) {
-      Alert.alert('Restore failed', `Your existing data was not changed. ${e instanceof Error ? e.message : ''}`);
+      Alert.alert(S.restoreFailed, `${S.restoreUnchanged} ${errorMessage(t, e)}`);
     }
   }
 
   async function restorePurchases() {
     const owned = await premium.restore();
-    Alert.alert(owned ? 'Premium restored' : 'No purchase found', owned ? 'Thanks for supporting ProfitCalc!' : 'No Premium purchase was found for this store account.');
+    Alert.alert(owned ? S.restored : S.noPurchase, owned ? S.restoredBody : S.noPurchaseBody);
   }
 
   const currency = getCurrency(settings.defaultCurrency);
@@ -88,31 +111,30 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <Card title="Premium" tone={premium.isPremium ? 'primary' : 'premium'}>
+      <Card title={S.premium} tone={premium.isPremium ? 'primary' : 'premium'}>
         <AppText>
-          {premium.isPremium
-            ? 'Premium is active. Thank you!'
-            : premium.status === 'pending'
-              ? 'Your purchase is pending approval.'
-              : 'You are using the free version.'}
+          {premium.isPremium ? S.premiumActive : premium.status === 'pending' ? S.premiumPending : S.premiumFree}
         </AppText>
-        {!premium.isPremium ? <Button label="Unlock Premium" variant="premium" icon="diamond-outline" onPress={() => openPaywall()} /> : null}
-        <Button label="Restore purchases" variant="secondary" onPress={restorePurchases} loading={premium.busy} />
+        {!premium.isPremium ? (
+          <Button label={S.unlock} variant="premium" icon="diamond-outline" onPress={() => openPaywall()} />
+        ) : null}
+        <Button label={S.restore} variant="secondary" onPress={restorePurchases} loading={premium.busy} />
       </Card>
 
-      <Card title="Appearance">
+      <Card title={S.appearance}>
+        <ListRow title={S.language} subtitle={languageLabel} icon="language-outline" onPress={() => setLanguageOpen(true)} />
         <Segmented
-          label="Theme"
+          label={S.theme}
           value={settings.themeMode}
           onChange={(v) => void update({ themeMode: v })}
           options={[
-            { value: 'system', label: 'System' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
+            { value: 'system', label: S.system },
+            { value: 'light', label: S.light },
+            { value: 'dark', label: S.dark },
           ]}
         />
         <Segmented
-          label="Number format"
+          label={S.numberFormat}
           value={settings.numberStyle}
           onChange={(v) => void update({ numberStyle: v })}
           options={[
@@ -122,74 +144,63 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <Card title="Defaults for new calculations">
+      <Card title={S.defaults}>
         <ListRow
-          title="Currency"
-          subtitle={`${currency.code} · ${currency.name}`}
+          title={t.form.currency}
+          subtitle={`${currency.code} · ${currencyName(t, currency.code, currency.name)}`}
           icon="cash-outline"
           onPress={() => setCurrencyOpen(true)}
         />
-        <NumberField
-          label="VAT rate"
-          value={vat}
-          onChangeText={setVat}
-          suffix="%"
-          error={vatError}
-          hint="North Macedonia standard rate is 18%."
-        />
+        <NumberField label={t.form.vatRate} value={vat} onChangeText={setVat} suffix="%" error={vatError} hint={S.vatHint} />
         {vat !== settings.defaultVatPercent && !vatError ? (
-          <Button label="Save VAT rate" compact onPress={() => void update({ defaultVatPercent: vat })} />
+          <Button label={S.saveVat} compact onPress={() => void update({ defaultVatPercent: vat })} />
         ) : null}
-        <SwitchRow
-          label="Prices include VAT"
-          value={settings.priceIncludesVat}
-          onChange={(v) => void update({ priceIncludesVat: v })}
-        />
+        <SwitchRow label={S.pricesIncludeVat} value={settings.priceIncludesVat} onChange={(v) => void update({ priceIncludesVat: v })} />
         <Segmented
-          label="Percentage fees charged on"
+          label={S.feesOn}
           value={settings.feeBase}
           onChange={(v) => void update({ feeBase: v })}
           options={[
-            { value: 'gross', label: 'Incl. VAT' },
-            { value: 'net', label: 'Excl. VAT' },
+            { value: 'gross', label: S.inclVat },
+            { value: 'net', label: S.exclVat },
           ]}
         />
         <Segmented
-          label="ROAS revenue"
+          label={S.roasRevenue}
           value={settings.roasBasis}
           onChange={(v) => void update({ roasBasis: v })}
           options={[
-            { value: 'gross', label: 'Incl. VAT' },
-            { value: 'net', label: 'Excl. VAT' },
+            { value: 'gross', label: S.inclVat },
+            { value: 'net', label: S.exclVat },
           ]}
         />
       </Card>
 
-      <Card title="Data">
+      <Card title={S.data}>
         <SwitchRow
-          label="Save calculations to history"
-          description="Adds an entry each time you save a product."
+          label={S.historyToggle}
+          description={S.historyToggleBody}
           value={settings.historyEnabled}
           onChange={(v) => void update({ historyEnabled: v })}
         />
         <Divider />
         <AppText variant="caption" tone="muted">
-          Everything is stored only on this device. Back up to a file you keep in iCloud Drive, Google Drive or email.
+          {S.dataNote}
         </AppText>
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           <View style={{ flex: 1 }}>
-            <Button label="Back up" icon="cloud-upload-outline" variant="secondary" onPress={backup} loading={busy === 'backup'} />
+            <Button label={S.backup} icon="cloud-upload-outline" variant="secondary" onPress={backup} loading={busy === 'backup'} />
           </View>
           <View style={{ flex: 1 }}>
-            <Button label="Restore" icon="cloud-download-outline" variant="secondary" onPress={restore} loading={busy === 'restore'} />
+            <Button label={S.restoreData} icon="cloud-download-outline" variant="secondary" onPress={restore} loading={busy === 'restore'} />
           </View>
         </View>
       </Card>
 
-      <Card title="About">
-        <ListRow title="Privacy policy" icon="shield-checkmark-outline" onPress={() => router.push('/privacy')} />
+      <Card title={S.about}>
+        <ListRow title={S.privacy} icon="shield-checkmark-outline" onPress={() => router.push('/privacy')} />
         <Divider />
-        <ListRow title="Show introduction again" icon="sparkles-outline" onPress={() => void update({ onboardingCompleted: false })} />
+        <ListRow title={S.showIntro} icon="sparkles-outline" onPress={() => void update({ onboardingCompleted: false })} />
         <AppText variant="caption" tone="muted" align="center">
           ProfitCalc {version}
         </AppText>
@@ -197,11 +208,19 @@ export default function SettingsScreen() {
 
       <OptionSheet
         visible={currencyOpen}
-        title="Default currency"
+        title={S.defaultCurrency}
         options={currencyOptions}
         selected={settings.defaultCurrency}
         onSelect={(code) => void update({ defaultCurrency: code })}
         onClose={() => setCurrencyOpen(false)}
+      />
+      <OptionSheet
+        visible={languageOpen}
+        title={S.language}
+        options={languageOptions}
+        selected={settings.language}
+        onSelect={(v) => void update({ language: v })}
+        onClose={() => setLanguageOpen(false)}
       />
     </Screen>
   );

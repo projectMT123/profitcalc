@@ -1,5 +1,6 @@
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLocales } from 'expo-localization';
 import { useColorScheme } from 'react-native';
 import type { Db } from '../data/db';
 import { fromExpoSqlite } from '../data/expoDb';
@@ -9,6 +10,7 @@ import { emptyProductFields, type ProductFields } from '../domain/product';
 import { DEFAULT_SETTINGS, productDefaultsFrom, type Settings } from '../domain/settings';
 import { PremiumController, type PremiumState } from '../features/premium/controller';
 import { createExpoIapAdapter } from '../features/premium/storeAdapter';
+import { resolveLanguage, stringsFor, type Language, type Strings } from '../i18n';
 import { darkPalette, lightPalette, type Theme } from '../ui/theme';
 
 export const DATABASE_NAME = 'profitcalc.db';
@@ -81,6 +83,23 @@ export function useAppTheme(): Theme {
   const system = useColorScheme();
   const dark = settings.themeMode === 'dark' || (settings.themeMode === 'system' && system === 'dark');
   return useMemo(() => ({ dark, colors: dark ? darkPalette : lightPalette }), [dark]);
+}
+
+/* ---------- language ---------- */
+
+/** Current UI language. Works outside providers too, following the device language. */
+export function useLanguage(): Language {
+  const setting = useContext(SettingsContext)?.settings.language ?? 'system';
+  const locales = useLocales();
+  return resolveLanguage(
+    setting,
+    locales.map((l) => l.languageCode),
+  );
+}
+
+/** Translated strings for the current language. */
+export function useT(): Strings {
+  return stringsFor(useLanguage());
 }
 
 /* ---------- premium ---------- */

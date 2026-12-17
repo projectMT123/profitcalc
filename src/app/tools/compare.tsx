@@ -7,7 +7,7 @@ import { calculate } from '../../domain/calc/profit';
 import type { CalcResult } from '../../domain/calc/types';
 import { formatMoney, formatPercent, formatRatio } from '../../domain/currency';
 import { toCalcInput, type Product } from '../../domain/product';
-import { useAppTheme, useDb, useSettings } from '../../state/AppContext';
+import { useAppTheme, useDb, useSettings, useT } from '../../state/AppContext';
 import { AppText, Card, EmptyState, PremiumGate, ResultRow, Screen, Segmented, toneFor } from '../../ui/components';
 import { spacing } from '../../ui/theme';
 
@@ -20,6 +20,8 @@ interface Row {
 
 export default function CompareScreen() {
   const db = useDb();
+  const t = useT();
+  const C = t.compare;
   const { colors } = useAppTheme();
   const { settings } = useSettings();
   const style = settings.numberStyle;
@@ -71,10 +73,10 @@ export default function CompareScreen() {
     <Screen>
       <PremiumGate feature="comparison">
         {products.length < 2 ? (
-          <EmptyState icon="git-compare-outline" title="Save at least two products" body="Saved products can be compared side by side here." />
+          <EmptyState icon="git-compare-outline" title={C.needTwo} body={C.needTwoBody} />
         ) : (
           <>
-            <Card title="Products to compare">
+            <Card title={C.pick}>
               {products.map((p) => {
                 const on = selected.has(p.id);
                 return (
@@ -98,33 +100,33 @@ export default function CompareScreen() {
               })}
             </Card>
             <Segmented
-              label="Rank by"
+              label={C.rankBy}
               value={sort}
               onChange={setSort}
               options={[
-                { value: 'profit', label: 'Profit' },
-                { value: 'margin', label: 'Margin' },
-                { value: 'roas', label: 'ROAS' },
+                { value: 'profit', label: C.profit },
+                { value: 'margin', label: C.margin },
+                { value: 'roas', label: C.roas },
               ]}
             />
             {rows.map((r, i) => (
               <Card key={r.product.id} title={`${i + 1}. ${r.product.name}`} subtitle={r.product.currency}>
                 <ResultRow
-                  label="Profit per unit"
+                  label={t.results.profitPerUnit}
                   value={formatMoney(r.result.profit, r.product.currency, { style })}
                   tone={toneFor(r.result.profit)}
                   emphasis
                 />
-                <ResultRow label="Margin" value={formatPercent(r.result.margin, style)} />
-                <ResultRow label="Markup" value={formatPercent(r.result.markup, style)} />
-                <ResultRow label="Total fees" value={formatMoney(r.result.totalFees, r.product.currency, { style })} />
-                <ResultRow label="Break-even ROAS" value={formatRatio(r.result.breakEvenRoas, style)} />
+                <ResultRow label={t.common.margin} value={formatPercent(r.result.margin, style)} />
+                <ResultRow label={t.common.markup} value={formatPercent(r.result.markup, style)} />
+                <ResultRow label={C.totalFees} value={formatMoney(r.result.totalFees, r.product.currency, { style })} />
+                <ResultRow label={t.results.breakEvenRoas} value={formatRatio(r.result.breakEvenRoas, style)} />
               </Card>
             ))}
             {new Set(rows.map((r) => r.product.currency)).size > 1 ? (
               <View>
                 <AppText variant="caption" tone="muted">
-                  Products use different currencies. Profit amounts are not converted, so rank by margin for a fair comparison.
+                  {C.mixedCurrencies}
                 </AppText>
               </View>
             ) : null}

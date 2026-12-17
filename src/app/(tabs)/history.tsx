@@ -6,12 +6,14 @@ import { toDecimal } from '../../domain/calc/decimal';
 import { formatMoney, formatPercent } from '../../domain/currency';
 import { shareCsv, sharePdf } from '../../features/export/share';
 import { FREE_LIMITS } from '../../features/premium/config';
-import { useAppTheme, useDb, useDraft, usePremium, useSettings } from '../../state/AppContext';
+import { useAppTheme, useDb, useDraft, usePremium, useSettings, useT } from '../../state/AppContext';
 import { AppText, Button, Card, EmptyState, openPaywall } from '../../ui/components';
 import { spacing } from '../../ui/theme';
 
 export default function HistoryScreen() {
   const db = useDb();
+  const t = useT();
+  const H = t.history;
   const { colors } = useAppTheme();
   const { settings } = useSettings();
   const { isPremium } = usePremium();
@@ -23,11 +25,11 @@ export default function HistoryScreen() {
     try {
       setEntries(await listHistory(db, isPremium ? null : FREE_LIMITS.historyEntries));
     } catch (e) {
-      Alert.alert('Could not load history', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(H.loadFailed, e instanceof Error ? e.message : t.common.unknownError);
     } finally {
       setLoading(false);
     }
-  }, [db, isPremium]);
+  }, [db, isPremium, H, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -36,31 +38,31 @@ export default function HistoryScreen() {
   );
 
   function open(e: HistoryEntry) {
-    Alert.alert(e.fields.name || 'Calculation', new Date(e.createdAt).toLocaleString(), [
+    Alert.alert(e.fields.name || t.common.calculation, new Date(e.createdAt).toLocaleString(t.locale), [
       {
-        text: 'Open in calculator',
+        text: t.products.openInCalculator,
         onPress: () => {
           loadDraft(e.fields, null);
           router.navigate('/');
         },
       },
       {
-        text: 'Delete',
+        text: t.common.delete,
         style: 'destructive',
         onPress: async () => {
           await deleteHistoryEntry(db, e.id);
           await reload();
         },
       },
-      { text: 'Cancel', style: 'cancel' },
+      { text: t.common.cancel, style: 'cancel' },
     ]);
   }
 
   function confirmClear() {
-    Alert.alert('Clear all history?', 'Saved products are not affected. This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(H.clearTitle, H.clearBody, [
+      { text: t.common.cancel, style: 'cancel' },
       {
-        text: 'Clear',
+        text: t.common.clear,
         style: 'destructive',
         onPress: async () => {
           await clearHistory(db);
@@ -77,10 +79,10 @@ export default function HistoryScreen() {
     }
     try {
       const items = entries.map((e) => ({ fields: e.fields, date: e.createdAt }));
-      if (kind === 'csv') await shareCsv(items, settings.numberStyle, 'profitcalc-history', true);
-      else await sharePdf(items, settings.numberStyle, 'ProfitCalc history');
+      if (kind === 'csv') await shareCsv(items, settings.numberStyle, 'profitcalc-history', true, t);
+      else await sharePdf(items, settings.numberStyle, H.pdfTitle, t);
     } catch (e) {
-      Alert.alert('Export failed', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(t.products.exportFailed, e instanceof Error ? e.message : t.common.unknownError);
     }
   }
 
@@ -95,12 +97,12 @@ export default function HistoryScreen() {
           <View style={styles.header}>
             {!settings.historyEnabled ? (
               <AppText variant="caption" tone="muted">
-                Automatic history is turned off in Settings.
+                {H.disabled}
               </AppText>
             ) : null}
             {!isPremium ? (
               <AppText variant="caption" tone="muted">
-                Free keeps your last {FREE_LIMITS.historyEntries} calculations.
+                {H.freeKeeps(FREE_LIMITS.historyEntries)}
               </AppText>
             ) : null}
             <View style={styles.row}>
@@ -111,7 +113,7 @@ export default function HistoryScreen() {
                 <Button label="PDF" icon="document-outline" variant="secondary" compact onPress={() => exportHistory('pdf')} />
               </View>
               <View style={styles.flex}>
-                <Button label="Clear" icon="trash-outline" variant="danger" compact onPress={confirmClear} />
+                <Button label={t.common.clear} icon="trash-outline" variant="danger" compact onPress={confirmClear} />
               </View>
             </View>
           </View>
@@ -121,8 +123,8 @@ export default function HistoryScreen() {
         loading ? undefined : (
           <EmptyState
             icon="time-outline"
-            title="No calculations yet"
-            body="Saved products and calculations you log appear here."
+            title={H.empty}
+            body={H.emptyBody}
           />
         )
       }
@@ -134,17 +136,17 @@ export default function HistoryScreen() {
           <Pressable
             onPress={() => open(item)}
             accessibilityRole="button"
-            accessibilityLabel={`${item.fields.name || 'Calculation'}, profit ${profitText}`}
+            accessibilityLabel={H.cardLabel(item.fields.name || t.common.calculation, profitText)}
             style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
           >
             <Card style={styles.card}>
               <View style={styles.cardRow}>
                 <View style={styles.flex}>
                   <AppText variant="heading" numberOfLines={1}>
-                    {item.fields.name || 'Calculation'}
+                    {item.fields.name || t.common.calculation}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    {new Date(item.createdAt).toLocaleString()}
+                    {new Date(item.createdAt).toLocaleString(t.locale)}
                   </AppText>
                 </View>
                 <View style={styles.right}>
@@ -152,7 +154,7 @@ export default function HistoryScreen() {
                     {profitText}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    {formatPercent(margin, settings.numberStyle)} margin
+                    {formatPercent(margin, settings.numberStyle)} {t.products.marginSuffix}
                   </AppText>
                 </View>
               </View>
