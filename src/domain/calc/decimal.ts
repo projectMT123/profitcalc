@@ -10,6 +10,7 @@ export const Decimal = DecimalBase.clone({
   toExpNeg: -30,
   toExpPos: 40,
 });
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- value + type pair, like a class
 export type Decimal = InstanceType<typeof Decimal>;
 
 export type DecimalInput = string | number | Decimal;
